@@ -1,0 +1,31 @@
+[project]
+name = "jamundieco-vector-backend"
+version = "0.1.0"
+description = "Backend de JamundiEco-Vector (prototipo académico de vigilancia ambiental comunitaria)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "sqlalchemy>=2",
+    "geoalchemy2",
+    "alembic",
+    "psycopg[binary]",
+    "pydantic>=2",
+    "pydantic-settings",
+    "httpx",
+    "firebase-admin",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-cov",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["ollama: pruebas en vivo contra Ollama"]
+
+[tool.uv]
+package = false

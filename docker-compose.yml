@@ -1,0 +1,23 @@
+# Solo la base de datos (PostgreSQL 16 + PostGIS 3.4). La API y Ollama corren en el host.
+# Puerto host 5433 porque el 5432 lo ocupa un PostgreSQL nativo.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: jamundi-db
+    environment:
+      POSTGRES_USER: jamundi
+      POSTGRES_PASSWORD: jamundi_dev
+      POSTGRES_DB: jamundi
+    ports:
+      - "5433:5432"
+    volumes:
+      - jamundi_pgdata:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jamundi -d jamundi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  jamundi_pgdata:

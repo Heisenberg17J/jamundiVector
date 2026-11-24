@@ -1,0 +1,13 @@
+{
+  "name": "jamundieco-vector-mock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Servidor simulado de JamundiEco-Vector (datos sintéticos) para desarrollar el frontend sin backend",
+  "type": "module",
+  "scripts": {
+    "start": "node mock-server.mjs"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

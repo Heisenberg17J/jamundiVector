@@ -1,0 +1,17 @@
+# Entornos y secretos
+.env
+.venv/
+__pycache__/
+*.pyc
+*firebase*adminsdk*.json
+serviceAccount*.json
+secrets/
+
+# Node / frontend
+node_modules/
+.next/
+
+# Pruebas
+.pytest_cache/
+.coverage
+htmlcov/
