@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import dashboard, geo, health, notifications, reports
 from app.core.config import settings
-from app.core.errors import register_exception_handlers
+from app.core.errors import CatchAllMiddleware, register_exception_handlers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -23,6 +23,8 @@ def create_app() -> FastAPI:
         ),
         version="0.1.0",
     )
+    # Orden: lo añadido primero queda por dentro. CatchAll va dentro de CORS para que el 500 lleve CORS.
+    app.add_middleware(CatchAllMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

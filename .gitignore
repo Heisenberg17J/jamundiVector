@@ -15,3 +15,11 @@ node_modules/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Archivos de intercambio entre integrantes
+*.zip
+.claude/settings.local.json
+.claude
+
+# Fotos subidas por ciudadanos
+backend/uploads/

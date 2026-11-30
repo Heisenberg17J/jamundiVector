@@ -3,13 +3,29 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+)
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas import CreateReportInput, Paginated, Report, ReportDetail, StatusChangeInput
+from app.schemas import (
+    CreateReportInput,
+    Paginated,
+    Report,
+    ReportDetail,
+    StatusChangeInput,
+)
 from app.schemas.enums import Category, Priority, SourceType, Status
-from app.services import classification
+from app.services import classification, photos
 from app.services import reports as svc
 
 router = APIRouter(tags=["reports"])
@@ -114,3 +130,23 @@ def nearby(report_id: str, db: DbDep, radius_m: Annotated[int, Query(ge=1, le=50
         return svc.nearby_reports(db, _id(report_id), radius_m)
     except svc.ReportNotFound:
         raise HTTPException(404, NOT_FOUND) from None
+
+
+@router.post("/reports/{report_id}/photo", response_model=Report, status_code=201)
+def upload_photo(report_id: str, file: UploadFile, db: DbDep):
+    rid = _id(report_id)
+    try:
+        return photos.save_photo(db, rid, file)
+    except photos.PhotoReportNotFound:
+        raise HTTPException(404, NOT_FOUND) from None
+    except photos.PhotoInvalid as e:
+        raise RequestValidationError(
+            [{"loc": ("body", "file"), "msg": str(e), "type": "value_error"}]) from None
+
+
+@router.get("/reports/{report_id}/photo")
+def get_photo(report_id: str, db: DbDep):
+    path = photos.photo_path(db, _id(report_id))
+    if path is None:
+        raise HTTPException(404, "Foto no encontrada")
+    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "no-cache"})

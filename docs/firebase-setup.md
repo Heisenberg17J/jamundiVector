@@ -23,6 +23,42 @@ dispositivo; solo se registra el intento en `notification_logs`.
    ```
 4. Reiniciar el backend (el servicio se inicializa una sola vez al primer uso).
 
+## Opción B: sin archivo de clave (ADC)
+
+**Por qué:** muchas organizaciones de Google Cloud activan la política `iam.disableServiceAccountKeyCreation`, que
+impide generar la clave JSON de la sección 2. Alternativa: usar *Application Default Credentials* (ADC) de tipo
+`authorized_user`, generadas con tu propia cuenta de Google.
+
+1. Instalar y autenticar gcloud:
+
+   ```
+   gcloud auth application-default login --scopes=https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/firebase.messaging
+   gcloud auth application-default set-quota-project <PROJECT_ID>
+   ```
+2. En Google Cloud Console, habilitar la API **Firebase Cloud Messaging API** en el proyecto.
+3. La cuenta usada debe tener rol Editor/Propietario o **Firebase Cloud Messaging API Admin** en el proyecto.
+4. En `backend/.env` (valores de ejemplo):
+
+   ```
+   FIREBASE_CREDENTIALS_PATH=
+   FIREBASE_USE_ADC=true
+   FIREBASE_PROJECT_ID=mi-proyecto-firebase
+   GOOGLE_CLOUD_QUOTA_PROJECT=mi-proyecto-firebase
+   # Solo si el archivo no está en la ubicación por defecto de gcloud:
+   GOOGLE_APPLICATION_CREDENTIALS=C:\Users\usuario\AppData\Roaming\gcloud\application_default_credentials.json
+   ```
+5. **gcloud en WSL y backend en Windows:** `GOOGLE_APPLICATION_CREDENTIALS` debe apuntar a
+   `//wsl.localhost/<distro>/home/<usuario>/.config/gcloud/application_default_credentials.json`.
+   Use **barras normales** en `backend/.env`: con barras invertidas el lector de `.env` reduce la doble barra
+   inicial y la ruta deja de existir. Verificado el 30-nov con el proyecto `jamundivector`:
+   `POST /notifications/test` devolvió `mode: real`, `result: enviada`.
+6. Reiniciar el backend. Si `FIREBASE_CREDENTIALS_PATH` apunta a un archivo existente, este tiene prioridad sobre
+   ADC. Si la credencial no se puede obtener o refrescar, el backend cae a `simulado` y deja una advertencia con
+   solo el tipo de excepción.
+
+> **Advertencia:** `application_default_credentials.json` contiene un token de actualización (refresh token).
+> No lo subas a git ni lo compartas ni lo pegues en chats.
+
 ## 3. Valores para el frontend (Emanuel)
 
 Desde la configuración de la app web de Firebase, pasar a Emanuel para sus variables `NEXT_PUBLIC_FIREBASE_*`

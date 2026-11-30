@@ -14,6 +14,8 @@ dependencies = [
     "pydantic-settings",
     "httpx",
     "firebase-admin",
+    "python-multipart>=0.0.34",
+    "pillow>=13.0.0",
 ]
 
 [dependency-groups]

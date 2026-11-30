@@ -2,8 +2,12 @@
 import logging
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import (
+    http_exception_handler as default_http_exception_handler,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +50,8 @@ def _translate(err: dict) -> str:
             return "Identificador (UUID) no válido"
         case "string_type":
             return "Debe ser un texto"
+        case "finite_number":
+            return "Debe ser un número finito (no NaN ni infinito)"
         case "float_type" | "float_parsing" | "int_type" | "int_parsing":
             return "Debe ser un número válido"
         case "bool_type" | "bool_parsing":
@@ -76,6 +82,48 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(status_code=500, content={"detail": "Error interno del servidor"})
 
 
+async def http_exception_handler_es(request: Request, exc: StarletteHTTPException):
+    """Como el de FastAPI, salvo que un cuerpo ilegible (p. ej. UTF-8 inválido) se responde como 422."""
+    if exc.status_code == 400 and exc.detail == "There was an error parsing the body":
+        return JSONResponse(status_code=422, content={"detail": [
+            {"loc": ["body"], "msg": "El cuerpo de la petición no es un JSON válido", "type": "json_invalid"}]})
+    return await default_http_exception_handler(request, exc)
+
+
+class CatchAllMiddleware:
+    """Convierte cualquier excepción no controlada en un 500 JSON genérico DENTRO de CORSMiddleware.
+
+    El ServerErrorMiddleware de Starlette responde fuera de CORSMiddleware (el 500 saldría sin cabeceras
+    CORS y el navegador lo mostraría como error de CORS). Este middleware va por dentro de CORS.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def wrapped_send(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, wrapped_send)
+        except Exception as exc:
+            if started:  # la respuesta ya empezó: no se puede reemplazar
+                raise
+            logger.error("Error no controlado en %s %s", scope.get("method"), scope.get("path"),
+                         exc_info=(type(exc), exc, exc.__traceback__))
+            response = JSONResponse(status_code=500, content={"detail": "Error interno del servidor"})
+            await response(scope, receive, send)
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler_es)
     app.add_exception_handler(Exception, unhandled_exception_handler)

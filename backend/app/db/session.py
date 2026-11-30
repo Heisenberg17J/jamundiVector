@@ -6,7 +6,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 
-engine = create_engine(settings.database_url, pool_pre_ping=True)
+# hide_parameters: que un error SQL no vuelque en los logs los valores (p. ej. descripciones ciudadanas).
+# connect_timeout: /health y las peticiones no deben colgarse si la BD no responde.
+engine = create_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True,
+                       connect_args={"connect_timeout": 5})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

@@ -3,14 +3,15 @@ from datetime import UTC, datetime
 from sqlalchemy import Numeric, func, select
 
 from app.models import Classification, Neighborhood, Report
-from scripts.seed import build_reports, run_seed
+from scripts.seed import TEXTS, build_reports, run_seed
 
 
 def test_build_reports_es_reproducible():
     now = datetime(2026, 11, 23, tzinfo=UTC)
     a, b = build_reports(3.26, -76.54, now), build_reports(3.26, -76.54, now)
     assert a == b and len(a) == 24
-    assert all(r["description"].endswith("(dato simulado).") for r in a)
+    assert all(10 <= len(r["description"]) <= 1000 for r in a)
+    assert len({r["description"] for r in a}) > 5  # textos variados, no uno repetido
 
 
 def _snapshot(db):
@@ -37,3 +38,11 @@ def test_seed_sin_reset_es_idempotente(db):
     run_seed(db, do_reset=True)
     assert run_seed(db)["skipped"] is True
     assert db.scalar(select(func.count()).select_from(Report)) == 24
+
+
+def test_textos_sin_datos_personales_ni_etiquetas_en_la_descripcion():
+    import re
+    for textos in TEXTS.values():
+        for t in textos:
+            assert not re.search(r"\d{7,}", t)  # sin números telefónicos
+            assert "simulad" not in t.lower()  # el origen lo marca source_type, no el texto

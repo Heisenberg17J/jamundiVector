@@ -1,0 +1,22 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"18px","actorBkg":"#FCDD08","actorBorder":"#14161B","actorTextColor":"#14161B","signalColor":"#14161B","signalTextColor":"#14161B","noteBkgColor":"#E8EEFA","noteBorderColor":"#0E48AF"}}}%%
+sequenceDiagram
+    actor O as Operador
+    participant W as Panel (Next.js)
+    participant S as Service worker
+    participant A as FastAPI
+    participant F as Firebase FCM
+    O->>W: Clic en «Activar avisos»
+    W->>O: El navegador pide permiso
+    W->>F: Obtiene el token del navegador (clave VAPID)
+    W->>A: POST /notifications/subscribe
+    A->>F: Suscribe el token al tema operadores
+    Note over A: El token no se guarda en la base de datos
+    A-->>W: 204 o 502 si FCM lo rechaza
+    Note over A,F: Más tarde, un reporte pasa a prioridad alta
+    A->>F: Mensaje: título genérico + id del reporte
+    alt Panel abierto
+        F-->>W: Aviso dentro de la página con «Ver reporte»
+    else Panel cerrado o en segundo plano
+        F-->>S: Notificación del sistema
+        S->>W: Clic: abre el detalle del reporte
+    end

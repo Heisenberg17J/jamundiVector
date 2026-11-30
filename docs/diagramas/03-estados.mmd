@@ -1,0 +1,12 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"20px","primaryColor":"#FFF7C2","primaryBorderColor":"#14161B","primaryTextColor":"#14161B","lineColor":"#0E48AF","edgeLabelBackground":"#FFFFFF","transitionColor":"#0E48AF","transitionLabelColor":"#14161B"}}}%%
+stateDiagram-v2
+    direction LR
+    [*] --> nuevo
+    nuevo --> en_revision: el operador lo abre
+    nuevo --> descartado: duplicado o sin relevancia
+    en_revision --> asignado: se asigna un responsable
+    en_revision --> descartado: no corresponde
+    asignado --> atendido: se registra la intervención
+    asignado --> en_revision: requiere nueva revisión
+    atendido --> [*]
+    descartado --> [*]

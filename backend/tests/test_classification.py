@@ -8,7 +8,11 @@ import app.db.session as session_mod
 from app.models import Classification, Report
 from app.services import classification as cls
 from app.services import notifications
-from app.services.ollama_client import ClassificationOutput, OllamaInvalidOutput, OllamaUnavailable
+from app.services.ollama_client import (
+    ClassificationOutput,
+    OllamaInvalidOutput,
+    OllamaUnavailable,
+)
 from app.services.priority import count_neighbors
 
 

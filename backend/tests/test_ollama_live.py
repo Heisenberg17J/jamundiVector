@@ -7,7 +7,11 @@ import time
 import pytest
 
 from app.core.config import settings
-from app.services.ollama_client import OllamaClient, OllamaInvalidOutput, OllamaUnavailable
+from app.services.ollama_client import (
+    OllamaClient,
+    OllamaInvalidOutput,
+    OllamaUnavailable,
+)
 
 CATEGORIES = {"recipiente_con_agua", "llantas", "residuos", "canal_o_charco", "otro"}
 PRIORITIES = {"baja", "media", "alta"}

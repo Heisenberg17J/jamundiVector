@@ -1,0 +1,35 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"18px","actorBkg":"#FCDD08","actorBorder":"#14161B","actorTextColor":"#14161B","signalColor":"#14161B","signalTextColor":"#14161B","noteBkgColor":"#E8EEFA","noteBorderColor":"#0E48AF","labelBoxBkgColor":"#FFF7C2","labelBoxBorderColor":"#14161B","loopTextColor":"#14161B","activationBkgColor":"#E8EEFA"}}}%%
+sequenceDiagram
+    autonumber
+    actor U as Ciudadanía
+    participant W as Next.js
+    participant A as FastAPI
+    participant D as PostGIS
+    participant L as Ollama
+    participant F as Firebase FCM
+    U->>W: Describe, elige tipo, marca el mapa y adjunta foto (opcional)
+    W->>A: POST /reports (JSON)
+    A->>A: Valida texto, coordenadas y fecha
+    alt Datos inválidos
+        A-->>W: 422 con el campo y el motivo
+    else Datos válidos
+        A->>D: INSERT con geometría Point SRID 4326 y zona (ST_Within)
+        A-->>W: 201 reporte en estado nuevo, clasificación pendiente
+        opt Hay foto
+            W->>A: POST /reports/{id}/photo
+            A->>A: Valida, re-codifica a WebP y borra metadatos GPS
+            A-->>W: 201 con photo_url
+        end
+        Note over A,L: En segundo plano: el formulario ya respondió
+        A->>L: Texto delimitado y esquema JSON esperado
+        alt Ollama responde un JSON válido
+            L-->>A: Categoría, factores, prioridad sugerida, justificación
+            A->>D: Vecinos a 300 m (ST_DWithin) y nueva prioridad
+            opt Pasó a prioridad alta
+                A->>F: Aviso al tema operadores
+                F-->>A: Aceptado (se registra en notification_logs)
+            end
+        else Caído, lento o respuesta inválida
+            A->>D: Clasificación fallida: queda para revisión manual
+        end
+    end

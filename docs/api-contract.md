@@ -104,10 +104,12 @@ interface CreateReportInput {
 | `GET /reports/{id}/nearby` | query `radius_m` (def. 300, 1..5000) | `200 Report[]` dentro del radio (PostGIS `ST_DWithin` sobre `geography`), excluye el propio, ordenados por distancia. `404` |
 | `GET /dashboard/summary` | — | `200 DashboardSummary` (calculado en SQL) |
 | `GET /neighborhoods` | — | `200 FeatureCollection` de `Polygon`; `properties: { id, name, is_demo, source_name }` |
-| `POST /notifications/subscribe` | `{ token: string }` | `204` (modo real: suscribe el token al tema `operadores`; modo simulado: solo registra el intento). `422` si falta token |
+| `POST /notifications/subscribe` | `{ token: string }` | `204` (modo real: suscribe el token al tema `operadores`; modo simulado: solo registra el intento). `422` si falta token. `502` si FCM rechaza la suscripción |
 | `POST /notifications/test` | — | `200 { mode: "real"\|"simulado", result: "enviada"\|"fallida"\|"simulada", detail: string }` |
 
 > Nota para Emanuel: el simulado devuelve `result: "enviada"` en modo simulado; el backend real devuelve `result: "simulada"`. La interfaz debe guiarse por `mode`, como dice la guía.
+
+**Cambio aditivo (30-nov):** las propiedades del GeoJSON de reportes incluyen `reported_at`.
 
 **Cambio frente al simulado:** `POST /reports/{id}/classify` responde `202` (no `200`) con el reporte en `pendiente`; la pantalla de detalle ya consulta cada 3 s mientras esté pendiente.
 
@@ -119,7 +121,8 @@ interface CreateReportInput {
     "type": "Feature",
     "geometry": { "type": "Point", "coordinates": [-76.54, 3.26] },
     "properties": { "id": "…", "status": "nuevo", "priority_level": "media",
-                    "source_type": "synthetic", "category": "llantas", "description": "…" } }] }
+                    "source_type": "synthetic", "category": "llantas", "description": "…",
+                    "reported_at": "2026-11-23T14:30:00+00:00" } }] }
 ```
 
 ## 5. Errores
@@ -143,3 +146,17 @@ interface CreateReportInput {
   "latitude": 3.2612, "longitude": -76.5401, "neighborhood_id": null, "classification": null }
 ```
 `PATCH /api/v1/reports/6f1c…/status` con `{ "to_status": "atendido" }` sobre un reporte `nuevo` → `409 { "detail": "Transición no permitida: nuevo -> atendido" }`.
+
+## 7. Foto opcional del reporte (v1.1, 30-nov, cambio aditivo)
+
+Una foto por reporte, opcional. El `POST /reports` (JSON) no cambia: la foto se sube después con su propio endpoint.
+
+| Método y ruta | Entrada | Respuesta |
+|---|---|---|
+| `POST /reports/{id}/photo` | `multipart/form-data`, campo `file`: JPEG, PNG o WebP, ≤ 5 MB | `201 Report` con `photo_url`. Reemplaza la foto anterior si existía. `404` si el reporte no existe; `422` (`loc: ["body","file"]`) si falta, no es imagen válida, tipo no permitido o supera 5 MB |
+| `GET /reports/{id}/photo` | — | `200 image/webp`; `404` si el reporte no existe o no tiene foto |
+
+- `Report` (y `ReportDetail`) añade `photo_url: string \| null`, **relativo a la base de la API** (p. ej. `"/reports/6f1c…/photo"`); el frontend lo usa como `${NEXT_PUBLIC_API_URL}${photo_url}`.
+- El servidor **re-codifica** la imagen a WebP (lado mayor ≤ 1600 px), aplica la orientación EXIF y **elimina todos los metadatos** (incluida la ubicación GPS de la cámara) por privacidad.
+- Los archivos viven en `backend/uploads/` (fuera de git); los metadatos en la tabla `report_photos` (migración `0002`). Borrar un reporte borra su foto.
+- La foto no se envía a la IA ni aparece en la portada pública ni en las notificaciones.

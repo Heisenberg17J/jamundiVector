@@ -1,0 +1,16 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"20px","primaryColor":"#FFF7C2","primaryBorderColor":"#14161B","primaryTextColor":"#14161B","lineColor":"#0E48AF","edgeLabelBackground":"#FFFFFF"}}}%%
+flowchart LR
+    R["Reporte guardado<br/>clasificación pendiente"] --> E{"¿Ollama habilitado?"}
+    E -- No --> X["Clasificación fallida<br/>revisión manual"]
+    E -- Sí --> P["Prompt: instrucciones fijas +<br/>texto ciudadano entre &lt;reporte&gt;<br/>tratado como dato, no como orden"]
+    P --> M["Ollama llama3.2 · temperatura 0<br/>salida forzada a esquema JSON"]
+    M --> V{"¿JSON válido y valores<br/>dentro de las listas?"}
+    V -- No --> X
+    V -- Sí --> G["Guarda la clasificación<br/>como sugerencia revisable"]
+    G --> N["PostGIS: vecinos a 300 m"]
+    N --> S["Prioridad = base de la IA<br/>+ 5 por vecino (máx. 15)"]
+    S --> H{"¿Pasó a alta?"}
+    H -- Sí --> F["Aviso FCM al tema operadores"]
+    H -- No --> K["Fin"]
+    X --> K
+    F --> K

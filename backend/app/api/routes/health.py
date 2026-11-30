@@ -1,5 +1,6 @@
 import logging
-from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 
 import httpx
 from fastapi import APIRouter, Depends
@@ -27,21 +28,33 @@ def _ollama_status() -> str:
     if not settings.ollama_enabled:
         return "deshabilitado"
     try:
-        r = httpx.get(f"{settings.ollama_base_url.rstrip('/')}/api/tags", timeout=2.0)
+        r = httpx.get(f"{settings.ollama_base_url.rstrip('/')}/api/tags",
+                      timeout=httpx.Timeout(2.0, connect=1.0))
         return "ok" if r.status_code == 200 else "no_disponible"
-    except httpx.HTTPError:
+    except Exception:  # HTTPError, InvalidURL, etc.: /health nunca debe fallar por Ollama
         return "no_disponible"
 
 
+_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="notif-mode")
+
+
 def _notifications_mode() -> str:
-    """Usa el modo efectivo del servicio (un archivo inválido cae a 'simulado')."""
-    path = settings.firebase_credentials_path.strip()
-    if not (path and Path(path).is_file()):
-        return "simulado"
+    """Modo efectivo del servicio (archivo o ADC); credencial inválida cae a 'simulado'.
+
+    Si aún no se inicializó, la resolución corre en un hilo con tope de ~3 s (el hilo sigue y cachea).
+    """
     try:
         from app.services.notifications import get_notification_service
 
-        return get_notification_service().mode
+        svc = get_notification_service()
+        if svc.cached_mode is not None:
+            return svc.cached_mode
+        if not svc.configured:
+            return "simulado"
+        return _executor.submit(lambda: svc.mode).result(timeout=3.0)
+    except FutureTimeout:
+        logger.warning("Resolver el modo de notificaciones tardó más de 3 s")
+        return "simulado"
     except Exception:
         logger.exception("No se pudo determinar el modo de notificaciones")
         return "simulado"

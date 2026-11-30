@@ -1,0 +1,56 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"18px","primaryColor":"#FFF7C2","primaryBorderColor":"#14161B","primaryTextColor":"#14161B","lineColor":"#0E48AF","edgeLabelBackground":"#FFFFFF","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F4F6FA"}}}%%
+erDiagram
+    NEIGHBORHOODS ||--o{ REPORTS : "contiene (opcional)"
+    REPORTS ||--o{ CLASSIFICATIONS : "intentos de IA"
+    REPORTS ||--o{ INTERVENTIONS : "historial de estados"
+    REPORTS ||--o| REPORT_PHOTOS : "foto opcional"
+    REPORTS ||--o{ NOTIFICATION_LOGS : "avisos"
+    NEIGHBORHOODS {
+        uuid id PK
+        text name
+        bool is_demo
+        geometry geom "Polygon 4326"
+    }
+    REPORTS {
+        uuid id PK
+        text description
+        text category
+        text status
+        text classification_status
+        int priority_score
+        text priority_level
+        text source_type
+        timestamptz reported_at
+        geometry geom "Point 4326"
+        uuid neighborhood_id FK
+    }
+    CLASSIFICATIONS {
+        uuid id PK
+        uuid report_id FK
+        text model_name
+        jsonb factors
+        text suggested_priority
+        bool is_valid
+        text raw_response
+    }
+    INTERVENTIONS {
+        uuid id PK
+        uuid report_id FK
+        text from_status
+        text to_status
+        text note
+        text operator_name
+    }
+    REPORT_PHOTOS {
+        uuid id PK
+        uuid report_id FK "único"
+        text file_name
+        int size_bytes
+    }
+    NOTIFICATION_LOGS {
+        uuid id PK
+        uuid report_id FK
+        text kind
+        text mode
+        text result
+    }

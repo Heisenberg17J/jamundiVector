@@ -28,9 +28,24 @@ class Settings(BaseSettings):
     ollama_timeout_s: float = 60
     # Vacío = modo simulado. Ruta a JSON de cuenta de servicio FUERA del repo.
     firebase_credentials_path: str = ""
+    # Alternativa sin archivo de clave: Application Default Credentials (gcloud auth application-default login).
+    firebase_use_adc: bool = False
+    firebase_project_id: str = ""
+    # Variables estándar de google-auth. pydantic-settings NO exporta al entorno lo leído de .env, y
+    # google-auth solo mira os.environ; por eso se declaran aquí y el servicio las exporta si faltan.
+    google_application_credentials: str = ""
+    google_cloud_quota_project: str = ""
     fcm_topic: str = "operadores"
+    # Carpeta de fotos de reportes (ruta absoluta; por defecto backend/uploads).
+    upload_dir: Path = BACKEND_DIR / "uploads"
+    max_photo_mb: int = 5
     demo_center_lat: float = 3.26
     demo_center_lon: float = -76.54
+
+    @field_validator("upload_dir", mode="after")
+    @classmethod
+    def _abs_upload_dir(cls, v: Path) -> Path:
+        return (v if v.is_absolute() else BACKEND_DIR / v).resolve()
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -7,7 +7,13 @@ from sqlalchemy.dialects.postgresql import TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-from app.schemas.enums import CATEGORIES, CLASSIFICATION_STATUSES, PRIORITIES, SOURCE_TYPES, STATUSES
+from app.schemas.enums import (
+    CATEGORIES,
+    CLASSIFICATION_STATUSES,
+    PRIORITIES,
+    SOURCE_TYPES,
+    STATUSES,
+)
 
 
 def _in(col: str, values) -> str:

@@ -17,7 +17,7 @@ curl.exe -s http://localhost:8000/api/v1/health
 ```
 
 Esperado: `{"api":"ok","database":"ok","ollama":"ok","notifications":"simulado"}`. Tenga a mano: frontend en `http://localhost:3000`
-(si Emanuel ya lo integró) y Swagger en `http://localhost:8000/docs`. Defina estas variables una vez:
+y Swagger en `http://localhost:8000/docs`. Defina estas variables una vez:
 
 ```powershell
 $API = 'http://localhost:8000/api/v1'
@@ -25,7 +25,7 @@ $API = 'http://localhost:8000/api/v1'
 
 ## 1. Dashboard con aviso de datos sintéticos (30 s)
 
-Frontend: mostrar el tablero y el aviso "datos sintéticos". Sin frontend:
+Frontend: abrir `/panel` y señalar la etiqueta «Demo» de los registros de demostración y la línea «Incluye N registros de demostración». Sin frontend:
 
 ```powershell
 curl.exe -s "$API/dashboard/summary"
@@ -93,7 +93,7 @@ Decir: "Es una **sugerencia** de un modelo local de 3B, validada por el servidor
 
 ## 6. Mapa (30 s)
 
-Frontend: mapa con marcadores por prioridad, sectores demo y el reporte nuevo. Sin frontend:
+Frontend: mapa con marcadores por prioridad, zonas de referencia y el reporte nuevo. Sin frontend:
 
 ```powershell
 curl.exe -s "$API/reports/geojson?source_type=citizen_report"

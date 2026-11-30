@@ -1,5 +1,5 @@
 """Router notifications."""
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -15,7 +15,9 @@ def subscribe(
     db: Session = Depends(get_db),
     service: NotificationService = Depends(get_notification_service),
 ) -> Response:
-    service.subscribe(db, payload.token)
+    if not service.subscribe(db, payload.token):
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY,
+                            "No se pudo suscribir este navegador a los avisos. Intenta de nuevo.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

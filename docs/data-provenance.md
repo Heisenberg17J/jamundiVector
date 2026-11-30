@@ -6,9 +6,9 @@ Estado: 23-nov-2026. Este prototipo **no incorpora ningún dato real** de vigila
 
 | Dato | Origen | Cómo se identifica |
 |---|---|---|
-| 24 reportes de demostración | **Sintéticos**, generados por `backend/scripts/seed.py` con semilla 42 (`random.Random(42)`); solo `reported_at` depende de la fecha de ejecución | `reports.source_type = 'synthetic'`; la API devuelve `"source_type": "synthetic"`; el texto termina en "(dato simulado)."; la clasificación asociada tiene `model_name = 'seed-sintetico'` |
+| 24 reportes de demostración | **Sintéticos**, generados por `backend/scripts/seed.py` con semilla 42 (`random.Random(42)`); solo `reported_at` depende de la fecha de ejecución | `reports.source_type = 'synthetic'`; la API devuelve `"source_type": "synthetic"`; las descripciones son textos variados de ejemplo, sin datos personales ni direcciones; la interfaz los marca con la etiqueta «Demo»; la clasificación asociada tiene `model_name = 'seed-sintetico'` |
 | Reportes creados desde la API o el frontend | Texto escrito por quien usa el prototipo (pruebas manuales, demostración) | `source_type = 'citizen_report'` |
-| 2 sectores ("Sector Demo A" y "Sector Demo B") | **Ficticios**: rectángulos de ±0.008° de longitud y ±0.006° de latitud alrededor del centro de demostración | `neighborhoods.is_demo = true`, `source_name = 'Geometría de demostración (ficticia)'`; la API los expone en `properties.is_demo` y `properties.source_name` |
+| 2 zonas ("Zona A" y "Zona B") | **Ficticios**: rectángulos de ±0.008° de longitud y ±0.006° de latitud alrededor del centro de demostración | `neighborhoods.is_demo = true`, `source_name = 'Geometría de demostración (ficticia)'`; la API los expone en `properties.is_demo` y `properties.source_name` |
 | Centro del mapa `3.26, -76.54` | **Ficticio y por verificar** en un mapa; se eligió solo para ubicar los puntos cerca de Jamundí | Configurable con `DEMO_CENTER_LAT` / `DEMO_CENTER_LON` |
 | Clasificaciones de Ollama | Salida de `llama3.2` (3B) sobre el texto del reporte; es una **sugerencia no verificada** | `classifications.model_name` distinto de `seed-sintetico`; `is_valid` indica si pasó validación |
 

@@ -13,7 +13,7 @@ P = "/api/v1"
 
 REPORT_KEYS = {
     "id", "description", "category", "status", "classification_status", "priority_score", "priority_level",
-    "source_type", "reported_at", "created_at", "latitude", "longitude", "neighborhood_id", "classification",
+    "source_type", "reported_at", "created_at", "latitude", "longitude", "neighborhood_id", "classification", "photo_url",
 }
 CLASSIFICATION_KEYS = {"category", "observed_factors", "suggested_priority", "justification", "is_valid"}
 STATUS_CHANGE_KEYS = {"from_status", "to_status", "note", "operator_name", "created_at"}
@@ -44,6 +44,7 @@ def assert_report(j: dict, *, detail: bool = False) -> None:
     assert _is_num(j["latitude"]) and _is_num(j["longitude"])
     assert _iso_tz(j["reported_at"]) and _iso_tz(j["created_at"])
     assert j["neighborhood_id"] is None or UUID_RE.match(j["neighborhood_id"])
+    assert j["photo_url"] is None or j["photo_url"] == f"/reports/{j['id']}/photo"  # v1.1 aditivo
     c = j["classification"]
     if c is not None:
         assert set(c) == CLASSIFICATION_KEYS
@@ -123,7 +124,7 @@ def test_reports_geojson_shape(client, datos):
         assert set(f["geometry"]) == {"type", "coordinates"} and f["geometry"]["type"] == "Point"
         lon, lat = f["geometry"]["coordinates"]
         assert -77 < lon < -76 and 3 < lat < 4  # [lon, lat]
-        assert set(f["properties"]) == {"id", "status", "priority_level", "source_type", "category", "description"}
+        assert set(f["properties"]) == {"id", "status", "priority_level", "source_type", "category", "description", "reported_at"}
 
 
 def test_neighborhoods_geojson_shape(client, datos):

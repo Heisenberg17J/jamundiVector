@@ -1,0 +1,11 @@
+%%{init: {"theme":"base","flowchart":{"nodeSpacing":60,"rankSpacing":70},"themeVariables":{"fontFamily":"Arial","fontSize":"20px","primaryColor":"#FFF7C2","primaryBorderColor":"#14161B","primaryTextColor":"#14161B","lineColor":"#0E48AF","edgeLabelBackground":"#FFFFFF"}}}%%
+flowchart TB
+    C(["Ciudadanía"]) & O(["Operador"]) --> W["<b>Next.js + TypeScript</b><br/>portada · formulario · panel · mapa"]
+    W -- "HTTP JSON /api/v1" --> A["<b>FastAPI</b><br/>validación · reglas · prioridad"]
+    A -- "SQL + PostGIS" --> D[("<b>PostgreSQL + PostGIS</b><br/>Docker · fuente única de verdad")]
+    A -- "texto del reporte" --> L["<b>Ollama · llama3.2</b><br/>IA local de clasificación"]
+    A -- "fotos WebP" --> U[("<b>uploads/</b><br/>archivos de foto")]
+    A -- "aviso sin datos personales" --> F["<b>Firebase Cloud Messaging</b><br/>tema operadores"]
+    F -. "push al navegador" .-> SW["Service worker<br/>avisos del panel"]
+    classDef ext fill:#E8EEFA,stroke:#0E48AF,color:#14161B
+    class L,F,SW ext

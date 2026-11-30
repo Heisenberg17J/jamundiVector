@@ -51,6 +51,7 @@ docker-compose.yml            # solo servicio db
 - **classifications**: `id uuid PK`, `report_id uuid FK → reports ON DELETE CASCADE`, `model_name text NOT NULL`, `category text NULL`, `factors jsonb NOT NULL DEFAULT '[]'`, `suggested_priority text NULL`, `justification text NULL`, `is_valid bool NOT NULL`, `raw_response text NULL` (máx. 4000 caracteres guardados), `created_at timestamptz DEFAULT now()`. Índice (report_id, created_at DESC).
 - **interventions** (historial): `id uuid PK`, `report_id FK CASCADE`, `from_status`, `to_status`, `note text NOT NULL DEFAULT ''`, `operator_name text NOT NULL DEFAULT 'operador'`, `created_at`.
 - **notification_logs**: `id uuid PK`, `report_id uuid NULL FK SET NULL`, `kind text` (`test`, `subscribe`, `high_priority`), `mode text CHECK IN ('real','simulado')`, `result text CHECK IN ('enviada','fallida','simulada')`, `error_detail text NULL`, `created_at`.
+- **report_photos** (v1.1, migración `0002`): `id uuid PK`, `report_id uuid NOT NULL UNIQUE FK → reports ON DELETE CASCADE` (una foto por reporte), `file_name text NOT NULL` (siempre `{report_id}.webp`), `content_type text NOT NULL DEFAULT 'image/webp'`, `size_bytes int`, `width int`, `height int`, `created_at timestamptz DEFAULT now()`. El archivo vive en `UPLOAD_DIR` (`backend/uploads/`, fuera de git); se re-codifica a WebP ≤ 1600 px sin EXIF/GPS (`services/photos.py`).
 
 `latitude/longitude` del contrato se derivan con `ST_Y(geom)` / `ST_X(geom)`. Se guarda siempre como `ST_SetSRID(ST_MakePoint(lon, lat), 4326)`.
 
@@ -97,7 +98,7 @@ def get_ollama_client() -> OllamaClient: ...   # fábrica, sobreescribible en pr
 class NotificationService:
     mode: Literal['real','simulado']
     def send_test(self, db) -> dict: ...                         # {mode, result, detail}
-    def subscribe(self, db, token: str) -> None: ...
+    def subscribe(self, db, token: str) -> bool: ...                 # False si FCM rechazó el token
     def notify_high_priority(self, db, report_id) -> None: ...   # nunca lanza; registra en notification_logs
 def get_notification_service() -> NotificationService: ...
 ```

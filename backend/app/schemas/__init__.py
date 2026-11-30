@@ -14,7 +14,13 @@ from app.schemas.enums import (
     STATUSES,
     TRANSITIONS,
 )
-from app.schemas.report import CreateReportInput, Report, ReportDetail, StatusChange, StatusChangeInput
+from app.schemas.report import (
+    CreateReportInput,
+    Report,
+    ReportDetail,
+    StatusChange,
+    StatusChangeInput,
+)
 
 __all__ = [
     "CATEGORIES", "CLASSIFICATION_STATUSES", "PRIORITIES", "SOURCE_TYPES", "STATUSES", "TRANSITIONS",

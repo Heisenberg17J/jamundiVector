@@ -2,7 +2,7 @@
 import logging
 import uuid
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 
 import app.db.session as session_mod
 from app.core.config import settings
@@ -45,11 +45,11 @@ def _attempt(report_id, justification, raw=None, output: ClassificationOutput | 
 
 def _classify(db, report_id: uuid.UUID) -> bool:
     """Devuelve True si el reporte pasó a prioridad alta (hay que notificar)."""
-    report = db.get(Report, report_id)
-    if report is None:
+    description = db.scalar(select(Report.description).where(Report.id == report_id))
+    if description is None:
         logger.warning("classify_report: reporte %s no existe", report_id)
         return False
-    previous_level = report.priority_level
+    db.rollback()  # no mantener una transacción abierta mientras Ollama responde (hasta 60 s)
 
     output: ClassificationOutput | None = None
     raw: str | None = None
@@ -58,7 +58,7 @@ def _classify(db, report_id: uuid.UUID) -> bool:
         justification = "Clasificación automática deshabilitada"
     else:
         try:
-            output, raw = get_ollama_client().classify(report.description)
+            output, raw = get_ollama_client().classify(description)
         except OllamaUnavailable as exc:
             justification = f"Ollama no disponible: {exc}"[:300]
         except OllamaInvalidOutput as exc:
@@ -68,6 +68,17 @@ def _classify(db, report_id: uuid.UUID) -> bool:
             logger.exception("classify_report: error inesperado en el cliente")
             justification = f"Error inesperado: {type(exc).__name__}"[:300]
 
+    # Fase de escritura: se bloquea la fila para serializar clasificaciones simultáneas del mismo reporte.
+    # `previous_level` se lee YA bajo el bloqueo: así, si otra tarea acaba de subirlo a 'alta', esta no
+    # vuelve a notificar. Solo se tocan los campos propios de la clasificación (no `status`).
+    report = db.execute(
+        select(Report).where(Report.id == report_id).with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one_or_none()
+    if report is None:  # eliminado mientras se clasificaba
+        db.rollback()
+        return False
+    previous_level = report.priority_level
     db.add(_attempt(report_id, justification, raw, output))
     if output is not None:
         report.classification_status = "clasificado"

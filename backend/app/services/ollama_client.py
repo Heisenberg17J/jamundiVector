@@ -47,6 +47,11 @@ USER_TEMPLATE = (
 )
 
 
+def _neutralize_delimiters(text: str) -> str:
+    """El texto ciudadano no puede abrir ni cerrar etiquetas: '<' y '>' pasan a '‹' y '›'."""
+    return text.replace("<", "‹").replace(">", "›")
+
+
 class ClassificationOutput(BaseModel):
     """Validación estricta de la salida del LLM."""
 
@@ -123,7 +128,7 @@ class OllamaClient:
             "options": {"temperature": 0},
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": USER_TEMPLATE.format(description=description[:MAX_DESCRIPTION_CHARS])},
+                {"role": "user", "content": USER_TEMPLATE.format(description=_neutralize_delimiters(description[:MAX_DESCRIPTION_CHARS]))},
             ],
         }
 

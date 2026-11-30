@@ -36,6 +36,7 @@ Resultado real de la última ejecución completa (incluye las 3 pruebas en vivo 
 | A7 | `POST /reports` responde 201 sin esperar a Ollama; un fallo en la tarea de fondo no rompe la petición | Verificado | `test_background_task_que_falla_no_rompe_post`, `test_post_invalido_no_agenda_tarea`; en vivo: 201 inmediato y clasificado ~15–25 s después |
 | A8 | `DELETE` solo permite reportes sintéticos (409 para ciudadanos) | Verificado | `test_delete`, `test_error_409_shape` |
 | A9 | Prioridad: regla transparente (umbrales 40/70, bonus máx. 15) | Verificado (la regla); validez científica: no aplica | `tests/test_priority.py`; ver limitaciones |
+| A10 | Foto opcional del reporte (contrato §7): JPEG/PNG/WebP válidos → 201 + `photo_url`; re-codificada a WebP ≤ 1600 px sin EXIF/GPS y con orientación aplicada; >5 MB, texto renombrado, GIF, sin campo → 422; reporte inexistente → 404; reemplazo; borrar reporte borra el archivo | Verificado | `tests/test_photos.py` |
 
 ## 2. PostgreSQL / PostGIS (responsable: Angelo)
 
@@ -78,13 +79,13 @@ Resultado real de la última ejecución completa (incluye las 3 pruebas en vivo 
 
 | # | Criterio | Estado | Evidencia |
 |---|---|---|---|
-| E1 | El frontend funciona contra la API real cambiando solo `NEXT_PUBLIC_API_URL` | Pendiente frontend | El frontend no está en el repositorio |
-| E2 | CORS permite `http://localhost:3000` y rechaza otros orígenes | Verificado desde cliente HTTP; desde navegador real: Pendiente frontend | `httpx` contra la API: preflight `OPTIONS /reports` con `Origin: http://localhost:3000` → 200 y `access-control-allow-origin: http://localhost:3000`; con `http://evil.example` → 400 sin cabecera |
+| E1 | El frontend funciona contra la API real cambiando solo `NEXT_PUBLIC_API_URL` | Verificado (30-nov) | `frontend/.env.local` con `/api/v1`; recorrido en navegador: resumen, mapa, lista, detalle y formulario cargan datos reales |
+| E2 | CORS permite `http://localhost:3000` y rechaza otros orígenes | Verificado (HTTP y navegador real) | `httpx` contra la API: preflight `OPTIONS /reports` con `Origin: http://localhost:3000` → 200 y `access-control-allow-origin: http://localhost:3000`; con `http://evil.example` → 400 sin cabecera |
 | E3 | El contrato real coincide con el servidor simulado (claves y tipos) | Verificado | `scripts.contract_check`: 8 endpoints, 2 diferencias aceptadas, 0 nuevas (sección 6) |
 | E4 | Flujo extremo a extremo por API: crear → clasificar → cambiar estado → dashboard | Verificado | Demostración en `jamundi_test_d` (sección 3, C6) y verificación previa del orquestador en `jamundi` |
-| E5 | Tablero con aviso de datos sintéticos, mapa, formulario, detalle con consulta cada 3 s mientras `pendiente` | Pendiente frontend | — |
-| E6 | Notificaciones en el navegador (token FCM → `/notifications/subscribe`) | Pendiente frontend y Pendiente Firebase real | — |
-| E7 | El frontend se guía por `mode` (no por `result`) y trata `classify` como 202 | Pendiente frontend | Contrato: [api-contract.md](api-contract.md) |
+| E5 | Tablero con identificación de datos de demostración, mapa, formulario, detalle con consulta cada 3 s mientras `pendiente` | Verificado (30-nov) | Formulario: 422 por campo y creación 201 desde el navegador; detalle pasó de «en proceso» a clasificado; cambio de estado con toast; etiqueta «Demo» en lista, mapa y detalle |
+| E6 | Notificaciones en el navegador (token FCM → `/notifications/subscribe`) | Pendiente Firebase real | El frontend solo implementa el aviso de prueba (modo simulado); falta configuración web de Firebase |
+| E7 | El frontend se guía por `mode` y `result` y trata `classify` como 202 | Verificado por revisión de código (30-nov) | `frontend/src/app/panel/reportes/[id]/page.tsx` |
 
 ## 6. Verificación de contrato real vs. simulado (ejecutada)
 
@@ -128,6 +129,19 @@ Los valores no se comparan (p. ej. `notifications/test`: mock `enviada`, real `s
 | D-02 | Baja (cosmética) — **Resuelto** (" or " se reemplaza por ", ") | El mensaje 422 para valores de enum mezcla idiomas: `"Valor no válido; valores permitidos: 'nuevo', 'en_revision', 'asignado', 'atendido' or 'descartado'"` (el "or" viene de Pydantic). | `GET /api/v1/reports?status=foo` → 422 con ese `msg`. | `backend/app/core/errors.py` (rama `literal_error \| enum`, formateo de `ctx['expected']`) |
 
 No se encontraron defectos de severidad media o alta en el alcance verificado. No se modificó código de `backend/app` ni pruebas existentes.
+
+### 8.1 Fallas de robustez corregidas (QA, `tests/test_robustez.py`)
+
+| ID | Severidad | Descripción | Corrección | Prueba |
+|---|---|---|---|---|
+| R-01 | Alta | NUL (` `) en `description`/`note`/`operator_name` → error de PostgreSQL → 500 | `clean_text` en los esquemas (quita NUL y controles; `operator_name` vacío → "operador") | `test_nul_y_control_en_descripcion_no_dan_500`, `test_solo_control_o_espacios_es_422`, `test_patch_con_nul_o_vacio_no_da_500` |
+| R-02 | Media | `offset` enorme (> bigint) → 500 | Recorte en `list_reports` | `test_paginacion_y_filtros_de_borde` |
+| R-03 | Media | Clasificaciones simultáneas notificaban dos veces (`previous_level` leído antes de Ollama); además la sesión quedaba con transacción abierta durante la llamada | Bloqueo `FOR UPDATE` en la fase de escritura, nivel previo leído bajo el bloqueo, `rollback()` antes de llamar a Ollama | `test_dos_clasificaciones_simultaneas_notifican_una_sola_vez`, `test_patch_durante_clasificacion_no_se_pisa` |
+| R-04 | Media | El 500 salía sin cabeceras CORS | `CatchAllMiddleware` dentro de CORS | `test_500_lleva_cabeceras_cors_y_no_filtra_trazas` |
+| R-05 | Media | Texto con `</reporte>` cerraba el delimitador del prompt | `<`/`>` neutralizados antes de enviar | `test_delimitador_del_prompt_no_se_puede_cerrar` |
+| R-06 | Baja | Cuerpo con UTF-8 inválido → 400 en inglés; `NaN`/`Infinity` sin mensaje en español | Manejador 400→422 para cuerpo ilegible; mensaje `finite_number` | `test_cuerpo_con_utf8_invalido_es_422_no_400`, `test_nan_con_mensaje_en_espanol` |
+| R-07 | Baja | `/health` con URL de Ollama inválida → 500 (solo capturaba `httpx.HTTPError`) | `except Exception`, timeout de conexión 1 s | `test_health_url_ollama_rara_no_da_500` |
+| R-08 | Baja | Un error SQL podía volcar valores (descripciones) en el log | `hide_parameters=True` y `connect_timeout=5` en el engine | (inspección) |
 
 ## 9. Cómo repetir las verificaciones manuales
 

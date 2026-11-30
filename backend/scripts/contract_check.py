@@ -169,7 +169,7 @@ def main() -> int:
             with open(args.capture_mock, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=1)
             print(f"Capturadas {len(data)} respuestas del mock en {args.capture_mock}:")
-            for n, v in data.items():
+            for v in data.values():
                 print(f"  {v['path']:55s} -> {v['status']}")
             return 0
         if not args.real or not (args.mock or args.mock_json):

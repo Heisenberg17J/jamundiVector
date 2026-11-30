@@ -90,13 +90,20 @@ uv run python -m scripts.contract_check --capture-mock $env:TEMP\mock_capture.js
 uv run python -m scripts.contract_check --mock-json $env:TEMP\mock_capture.json --real http://localhost:8000/api/v1
 ```
 
-## Conectar el frontend (Emanuel)
+## Frontend (Next.js)
 
-En el proyecto Next.js, en `.env.local`:
+Con la API corriendo en el puerto 8000:
 
-```text
-NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+```powershell
+cd frontend
+copy .env.example .env.local     # NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+npm ci
+npm run dev                      # http://localhost:3000
 ```
+
+Rutas: `/` (portada ciudadana), `/reportar` (formulario), `/panel` (resumen), `/panel/mapa`, `/panel/reportes`,
+`/panel/reportes/{id}`. La dirección visual está en [design-direction.md](docs/design-direction.md). Los registros de
+demostración (`source_type = synthetic`) se marcan con la etiqueta «Demo».
 
 El backend permite CORS solo para los orígenes de `CORS_ORIGINS` (por defecto `http://localhost:3000`).
 
@@ -127,7 +134,7 @@ prefiere usarlo, cambie el mapeo en `docker-compose.yml` y las URLs en `backend/
 | `"ollama": "no_disponible"` y los reportes quedan en clasificación `fallida` | Ollama apagado o modelo no descargado: `ollama serve` y `ollama pull llama3.2`. El reporte **se conserva** (prioridad base 50 + vecinos); puede reintentarse con `POST /api/v1/reports/{id}/classify`. Con `OLLAMA_ENABLED=false` ocurre lo mismo a propósito. |
 | La clasificación tarda 10–15 s | Normal en CPU (la primera llamada incluye la carga del modelo). Ver [known-limitations.md](docs/known-limitations.md). |
 | `Address already in use` / puerto 8000 ocupado | Hay otro proceso (p. ej. el mock). Ciérrelo: `Get-NetTCPConnection -LocalPort 8000 -State Listen` y `Stop-Process -Id <PID>`, o use `--port 8001` (y cambie `NEXT_PUBLIC_API_URL`). |
-| El navegador bloquea las peticiones (CORS) | El origen del frontend no está en `CORS_ORIGINS` de `backend/.env` (lista separada por comas). Reinicie la API tras cambiarlo. Nota: un error 500 no incluye cabeceras CORS (limitación de Starlette), así que en el navegador se verá como error de CORS; revise el log de la API. |
+| El navegador bloquea las peticiones (CORS) | El origen del frontend no está en `CORS_ORIGINS` de `backend/.env` (lista separada por comas). Reinicie la API tras cambiarlo. Los errores 500 sí incluyen cabeceras CORS; revise el log de la API para ver la traza. |
 | Las pruebas fallan con "database jamundi_test does not exist" | Las bases `jamundi_test*` se crean solo al **inicializar el volumen** (`database/init/01-test-db.sql`). Si el volumen es anterior: `docker compose down -v` (borra TODOS los datos) y repita el arranque desde el paso 1. |
 | `alembic upgrade head` falla por conexión | Mismo origen que el primer síntoma: base de datos no disponible o URL incorrecta en `.env`. |
 
@@ -143,7 +150,7 @@ JamundiEco-Vector/
 │   └── spatial_queries/       # consultas PostGIS demostrables (.sql)
 ├── mock/                      # servidor simulado para desarrollar el frontend (Express)
 ├── docs/                      # contrato, arquitectura, Firebase, Ollama, procedencia, demo, pruebas, limitaciones
-└── frontend/                  # (pendiente de incorporar) Next.js de Emanuel
+└── frontend/                  # Next.js 15 (App Router), Leaflet, SWR, lucide-react, sonner
 ```
 
 ## Equipo y responsabilidades

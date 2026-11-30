@@ -13,16 +13,17 @@ import uuid
 from datetime import UTC, datetime
 
 from geoalchemy2 import Geography
-from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy import Select, cast, func, select, update
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 
-from app.models import Classification, Intervention, Neighborhood, Report
+from app.models import Classification, Intervention, Neighborhood, Report, ReportPhoto
 from app.schemas.enums import CATEGORIES, PRIORITIES, STATUSES, TRANSITIONS
 from app.schemas.report import CreateReportInput
 
 MAX_LIMIT = 200
 MAX_GEOJSON = 5000
+MAX_OFFSET = 2**63 - 1
 FALLBACK_JUSTIFICATION = "Clasificación automática no disponible; requiere revisión manual."
 
 
@@ -94,11 +95,15 @@ def _latest_classifications(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID
 
 def _hydrate(db: Session, rows) -> list[dict]:
     rows = list(rows)
-    cls = _latest_classifications(db, [r.id for r in rows])
+    ids = [r.id for r in rows]
+    cls = _latest_classifications(db, ids)
+    with_photo = set(db.scalars(
+        select(ReportPhoto.report_id).where(ReportPhoto.report_id.in_(ids)))) if ids else set()
     out = []
     for r in rows:
         d = dict(r._mapping)
         d["classification"] = _classification_dict(cls.get(r.id))
+        d["photo_url"] = f"/reports/{r.id}/photo" if r.id in with_photo else None
         out.append(d)
     return out
 
@@ -126,6 +131,7 @@ def _apply_filters(stmt: Select, *, status=None, priority_level=None, source_typ
 
 def list_reports(db: Session, *, limit: int = 50, offset: int = 0, **filters) -> dict:
     limit = min(limit, MAX_LIMIT)  # recorte a 200, como el servidor simulado
+    offset = min(offset, MAX_OFFSET)  # más allá de bigint de PostgreSQL daría 500
     total = db.scalar(_apply_filters(select(func.count()).select_from(Report), **filters))
     stmt = _apply_filters(select(*_report_cols()), **filters).order_by(
         Report.created_at.desc(), Report.id).limit(limit).offset(offset)
@@ -207,6 +213,8 @@ def delete_report(db: Session, report_id: uuid.UUID) -> None:
         raise NotSynthetic()
     db.delete(db.get(Report, report_id))
     db.commit()
+    from app.services import photos  # import local: photos importa este módulo
+    photos.delete_photo_file(report_id)
 
 
 # ---------------------------------------------------------------- geo
@@ -214,7 +222,7 @@ def delete_report(db: Session, report_id: uuid.UUID) -> None:
 def reports_geojson(db: Session, **filters) -> dict:
     stmt = _apply_filters(
         select(Report.id, Report.status, Report.priority_level, Report.source_type, Report.category,
-               Report.description, func.ST_Y(Report.geom).label("lat"),
+               Report.description, Report.reported_at, func.ST_Y(Report.geom).label("lat"),
                func.ST_X(Report.geom).label("lon")), **filters,
     ).order_by(Report.created_at.desc(), Report.id).limit(MAX_GEOJSON)
     features = [{
@@ -222,7 +230,7 @@ def reports_geojson(db: Session, **filters) -> dict:
         "geometry": {"type": "Point", "coordinates": [r.lon, r.lat]},
         "properties": {"id": str(r.id), "status": r.status, "priority_level": r.priority_level,
                        "source_type": r.source_type, "category": r.category,
-                       "description": r.description},
+                       "description": r.description, "reported_at": r.reported_at.isoformat()},
     } for r in db.execute(stmt).all()]
     return {"type": "FeatureCollection", "features": features}
 

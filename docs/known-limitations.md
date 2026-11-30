@@ -30,7 +30,11 @@ Prototipo académico. Estas limitaciones deben decirse en la demostración y no 
 
 ## Técnicas
 
-- **Un error 500 no lleva cabeceras CORS** (limitación de Starlette: las excepciones no controladas escapan al middleware de CORS). En el navegador se ve como error de CORS aunque la causa sea un 500; el motivo real está en el log de la API. El cuerpo sigue siendo `{"detail": "Error interno del servidor"}` sin trazas.
+- **Errores 500 y CORS**: un middleware propio (`CatchAllMiddleware`, dentro de `CORSMiddleware`) convierte las excepciones no controladas en `{"detail": "Error interno del servidor"}` con cabeceras CORS para los orígenes permitidos; el detalle real solo queda en el log. Si la respuesta ya había empezado a enviarse, no se puede reemplazar.
+- **La prioridad de los vecinos no se recalcula al descartar**: la prioridad de un reporte se calcula solo al clasificarlo (o reclasificarlo). Si después otro reporte cercano pasa a `descartado` (o se crea uno nuevo cerca), la prioridad ya guardada de los vecinos no cambia hasta que se vuelva a ejecutar `POST /reports/{id}/classify`. Decisión: recalcular en cascada exige reclasificar o guardar la sugerencia original por reporte y no es trivial; queda como mejora.
+- **Clasificaciones simultáneas del mismo reporte**: se serializan con un bloqueo de fila solo en la fase de escritura (no durante la llamada a Ollama); gana la última en terminar (ambos intentos quedan en `classifications`) y la notificación de prioridad alta se envía una sola vez. Un `PATCH status` concurrente no se pisa.
+- **Texto normalizado**: se eliminan NUL y caracteres de control (salvo salto de línea y tabulación) de `description` y `note`; en el prompt a Ollama `<` y `>` del texto ciudadano se sustituyen por `‹` y `›` para que no pueda cerrar el delimitador `<reporte>`.
+- `offset` mayor que el máximo de bigint se recorta (devuelve lista vacía) en lugar de fallar.
 - Sectores demo como `Polygon`; las capas reales con `MultiPolygon` requieren migración.
 - La aproximación de `ST_ClusterDBSCAN` en grados (eps 0.0027°) equivale a ~300 m solo cerca del ecuador.
 - Las pruebas usan una BD aparte; las bases `jamundi_test*` solo se crean al inicializar el volumen de Docker (hay que `docker compose down -v` si el volumen es anterior).

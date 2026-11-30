@@ -103,6 +103,7 @@ def test_background_task_que_falla_no_rompe_post(client, monkeypatch):
         raise NotImplementedError
     monkeypatch.setattr(classification, "classify_report", boom)
     from fastapi.testclient import TestClient
+
     from app.main import app
     with TestClient(app, raise_server_exceptions=False) as c:
         assert c.post(f"{P}/reports", json=body()).status_code == 201
@@ -286,6 +287,7 @@ def test_geojson(client, db):
     f = next(x for x in j["features"] if x["properties"]["id"] == str(a.id))
     assert f["type"] == "Feature"
     assert f["geometry"] == {"type": "Point", "coordinates": [-76.5, 3.2]}  # [lon, lat]
+    assert "T" in f["properties"].pop("reported_at")  # ISO 8601
     assert f["properties"] == {"id": str(a.id), "status": "nuevo", "priority_level": "alta",
                                "source_type": "synthetic", "category": "llantas",
                                "description": "Llantas con agua acumulada"}
